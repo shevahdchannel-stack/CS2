@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CS2 Nades Hub</title>
+<title>CS2NADES</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:#0d1015;color:#eef1f6;line-height:1.5}
@@ -19,7 +19,7 @@ button.on{background:#f59e0b;color:#0d1015;border-color:#f59e0b}
 .ring::before{content:'';position:absolute;inset:13%;border-radius:50%;border:1px dashed #ffffff22}
 .core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36%;aspect-ratio:1;border-radius:50%;border:2px solid #262e3d;background:#161b24;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;color:#f59e0b;text-transform:uppercase}
 .ring a:hover{border-color:#f59e0b}
-.ring img{width:100%;height:100%;object-fit:cover;display:block}
+.ring img{width:100%;height:100%;object-fit:contain;padding:6px;display:block}
 .ring b{position:absolute;bottom:0;width:100%;text-align:center;background:#000b;font-size:.8rem}
 .bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;align-items:center}
 .radar{position:relative;background:#161b24;border-radius:12px;min-height:300px}
@@ -39,7 +39,7 @@ pre{white-space:pre-wrap;font:inherit}
 </style>
 </head>
 <body>
-<header><a href="#">CS2 <span>Nades</span> Hub</a></header>
+<header><a href="#">CS2<span>NADES</span></a></header>
 <main id="app">Завантаження...</main>
 <dialog id="dlg"></dialog>
 <script type="module">
@@ -69,7 +69,7 @@ function render(){
     const keys=Object.keys(MAPS);
     app.innerHTML='<div class="ring"><div class="core">Обери<br>карту</div>'+keys.map((k,i)=>{
       const a=(90+180/keys.length-i*360/keys.length)*Math.PI/180;
-      return `<a href="#${k}" style="left:${50+37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%"><img src="${k}.png" alt="" onerror="${FALLBACK}"><b>${MAPS[k]}</b></a>`}).join('')+'</div>'+authBar();
+      return `<a href="#${k}" title="${MAPS[k]}" aria-label="${MAPS[k]}" style="left:${50+37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%"><img src="${k}.png" alt="" onerror="${FALLBACK}"></a>`}).join('')+'</div>'+authBar();
     bindAuth();return;
   }
   const list=nades.filter(n=>n.map===id&&n.type===type&&(side==='ALL'||n.side===side));
@@ -84,7 +84,7 @@ function render(){
   <div class="bar">${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,type,t)).join('')} | ${btn('side','ALL',side,'Всі')}${btn('side','T',side,'T')}${btn('side','CT',side,'CT')}
   ${user?'<button id="add">+ Додати</button>':''}</div>
   ${pick?`<p class="hint">${pick.land?'2/2: клікни, ЗВІДКИ кидати':'1/2: клікни, КУДИ падає граната'} <button id="cancel">Скасувати</button></p>`:''}
-  <div class="radar" id="radar"><img src="${id}.png" alt="Завантажте картинку ${id}.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
+  <div class="radar" id="radar"><img src="${id}_map.png" alt="Завантажте картинку ${id}_map.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
   ${groups.map((g,i)=>`<button class="dot ${type}" data-g="${i}" style="left:${g[0].x}%;top:${g[0].y}%">${g.length>1?g.length:''}</button>`).join('')}</div>
   ${old.length?'<p>Без точки на мапі:</p><div class="bar">'+old.map(n=>`<button data-old="${n.id}">${esc(n.title)}</button>`).join('')+'</div>':''}
   ${authBar()}`;
@@ -124,7 +124,7 @@ async function view(n){
   let im;
   try{im=await images(n.id)}catch(e){im={}}
   const video=/^https?:\/\//i.test(n.videoUrl||'')?`<p><a style="color:#f59e0b" target="_blank" rel="noopener" href="${esc(n.videoUrl)}">Відео ↗</a></p>`:'';
-  const mini=has(n.x)&&has(n.fromX)?`<h2>Мапа</h2><div class="shot"><img src="${esc(n.map)}.png" alt="" onerror="${FALLBACK}">
+  const mini=has(n.x)&&has(n.fromX)?`<h2>Мапа</h2><div class="shot"><img src="${esc(n.map)}_map.png" alt="" onerror="${FALLBACK}">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><line x1="${+n.fromX}" y1="${+n.fromY}" x2="${+n.x}" y2="${+n.y}" stroke="#f59e0b" stroke-width=".6" stroke-dasharray="2"/></svg>
     <span class="dot from" style="left:${+n.fromX}%;top:${+n.fromY}%"></span><span class="dot ${esc(n.type)}" style="left:${+n.x}%;top:${+n.y}%"></span></div>`:'';
   open(`<h2>${esc(n.title)}</h2><p><b>Як кидати:</b> ${esc(n.throwHow||'не вказано')}</p><pre>${esc(n.desc)}</pre>
