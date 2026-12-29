@@ -52,7 +52,7 @@ const db=getFirestore(fb),auth=getAuth(fb);
 const MAPS={dust2:'Dust 2',mirage:'Mirage',inferno:'Inferno',anubis:'Anubis',cache:'Cache',ancient:'Ancient',nuke:'Nuke'};
 const THROWS=['Звичайний кидок (ЛКМ)','Слабкий кидок (ПКМ)','Середній кидок (ЛКМ+ПКМ)','Jumpthrow (стрибок + кидок)','Крок (W) + Jumpthrow','Біг + кидок','Біг + Jumpthrow','Присівши'];
 const FALLBACK="if(this.src.endsWith('.png'))this.src=this.src.slice(0,-3)+'jpg';else this.remove()".replace(/'/g,'&#39;');
-let nades=[],user=null,type='Smoke',side='ALL',pick=null;
+let nades=[],user=null,type='Smoke',pick=null;
 const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number';
@@ -72,7 +72,7 @@ function render(){
       return `<a href="#${k}" title="${MAPS[k]}" aria-label="${MAPS[k]}" style="left:${50+37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%"><img src="${k}.png" alt="" onerror="${FALLBACK}"></a>`}).join('')+'</div>'+authBar();
     bindAuth();return;
   }
-  const list=nades.filter(n=>n.map===id&&n.type===type&&(side==='ALL'||n.side===side));
+  const list=nades.filter(n=>n.map===id&&n.type===type);
   const groups=[];
   list.filter(n=>has(n.x)).forEach(n=>{
     const g=groups.find(g=>Math.hypot(g[0].x-n.x,g[0].y-n.y)<3);
@@ -81,7 +81,7 @@ function render(){
   const old=list.filter(n=>!has(n.x));
   const btn=(attr,v,cur,label)=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${label}</button>`;
   app.innerHTML=`<h2>${MAPS[id]}</h2>
-  <div class="bar">${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,type,t)).join('')} | ${btn('side','ALL',side,'Всі')}${btn('side','T',side,'T')}${btn('side','CT',side,'CT')}
+  <div class="bar">${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,type,t)).join('')}
   ${user?'<button id="add">+ Додати</button>':''}</div>
   ${pick?`<p class="hint">${pick.land?'2/2: клікни, ЗВІДКИ кидати':'1/2: клікни, КУДИ падає граната'} <button id="cancel">Скасувати</button></p>`:''}
   <div class="radar" id="radar"><img src="${id}_map.png" alt="Завантажте картинку ${id}_map.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
@@ -89,7 +89,6 @@ function render(){
   ${old.length?'<p>Без точки на мапі:</p><div class="bar">'+old.map(n=>`<button data-old="${n.id}">${esc(n.title)}</button>`).join('')+'</div>':''}
   ${authBar()}`;
   app.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{type=b.dataset.type;pick=null;render()});
-  app.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{side=b.dataset.side;render()});
   app.querySelectorAll('[data-old]').forEach(b=>b.onclick=()=>view(nades.find(n=>n.id===b.dataset.old)));
   app.querySelectorAll('[data-g]').forEach(b=>b.onclick=e=>{
     if(pick)return;
@@ -112,7 +111,7 @@ function authBar(){return `<div class="bar"><button id="auth">${user?'Вийти
 function bindAuth(){$('#auth').onclick=()=>user?signOut(auth):signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>alert(e.message))}
 function open(html){dlg.innerHTML='<button id="x">✕ Закрити</button>'+html;$('#x').onclick=()=>dlg.close();if(!dlg.open)dlg.showModal()}
 function choose(g){
-  open('<h2>Звідки кидати?</h2><div class="bar">'+g.map((n,i)=>`<button data-i="${i}">${esc(n.title)} (${esc(n.side)})</button>`).join('')+'</div>');
+  open('<h2>Звідки кидати?</h2><div class="bar">'+g.map((n,i)=>`<button data-i="${i}">${esc(n.title)}</button>`).join('')+'</div>');
   dlg.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>view(g[b.dataset.i]));
 }
 async function images(id){
@@ -158,7 +157,6 @@ async function form(n){
   open(`<form id="f"><h2>Граната</h2>
   <input name="title" placeholder="Назва (напр. Xbox з T-спавну)" required value="${esc(n.title)}">
   <select name="type">${opts(['Smoke','Flash','Molotov','HE'],n.type||type)}</select>
-  <select name="side">${opts(['T','CT'],n.side||(side==='CT'?'CT':'T'))}</select>
   <select name="throwHow">${opts(THROWS,n.throwHow)}</select>
   <textarea name="desc" rows="3" placeholder="Підказка">${esc(n.desc)}</textarea>
   <label>Скрін: де стати</label><input type="file" accept="image/*" data-img="stand">
@@ -188,7 +186,7 @@ async function form(n){
     try{
       const ref=n.id?doc(db,'nades',n.id):doc(collection(db,'nades')),b=writeBatch(db);
       b.set(ref,data);b.set(doc(db,'nadeImages',ref.id),im);
-      await b.commit();type=data.type;side='ALL';dlg.close();load();
+      await b.commit();type=data.type;dlg.close();load();
     }catch(err){alert('Помилка: '+err.message);$('#save').disabled=false}
   };
 }
