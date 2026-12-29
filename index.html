@@ -7,10 +7,10 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:#0d1015;color:#eef1f6;line-height:1.5}
-header{text-align:center;padding:16px}
+header{text-align:center;padding:12px}
 header a{color:#eef1f6;text-decoration:none;font-size:1.6rem;font-weight:800;text-transform:uppercase}
 header span,h2{color:#f59e0b}
-main{max-width:860px;margin:auto;padding:0 12px 40px}
+main{max-width:1100px;margin:auto;padding:0 12px 40px}
 button,input,select,textarea{font:inherit;color:inherit;background:#161b24;border:1px solid #262e3d;border-radius:8px;padding:7px 12px}
 button{cursor:pointer}
 button.on{background:#f59e0b;color:#0d1015;border-color:#f59e0b}
@@ -26,8 +26,17 @@ button.on{background:#f59e0b;color:#0d1015;border-color:#f59e0b}
 .radar>img{width:100%;display:block;border-radius:12px}
 .radar svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .dot{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;padding:0;border:2px solid #fff;color:#000;font-size:.75rem;font-weight:800}
-.Smoke{background:#cbd5e1}.Flash{background:#fde047}.Molotov{background:#f87171}.HE{background:#4ade80}
-.from{width:18px;height:18px;background:#3b82f6}
+.Smoke{background:#9ca3af}.Flash{background:#22c55e}.Molotov{background:#ef4444}.HE{background:#f97316}
+.from{width:10px;height:10px;border-width:1px;background:#3b82f6}
+.tag{position:absolute;transform:translate(-50%,15px);font-size:.75rem;font-weight:700;background:#000c;padding:0 6px;border-radius:5px;white-space:nowrap;pointer-events:none}
+header{position:relative}
+#auth{position:absolute;right:12px;top:50%;transform:translateY(-50%)}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:14px;align-items:start}
+.side{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 140px);overflow-y:auto}
+.side button{text-align:left}
+.side hr{border-color:#262e3d;margin:4px 0}
+.radar{width:100%;max-width:max(320px,calc(100vh - 140px))}
+@media(max-width:640px){header{text-align:left}.layout{grid-template-columns:1fr}.side{flex-direction:row;flex-wrap:wrap;max-height:none}.side hr{display:none}}
 dialog{margin:auto;width:min(96vw,900px);max-height:92vh;background:#12161e;color:#eef1f6;border:1px solid #262e3d;border-radius:14px;padding:16px}
 dialog::backdrop{background:#000c}
 dialog input,dialog select,dialog textarea{width:100%;margin-bottom:10px}
@@ -39,7 +48,7 @@ pre{white-space:pre-wrap;font:inherit}
 </style>
 </head>
 <body>
-<header><a href="#">CS2<span>NADES</span></a></header>
+<header><a href="#">CS2<span>NADES</span></a><button id="auth">Увійти</button></header>
 <main id="app">Завантаження...</main>
 <dialog id="dlg"></dialog>
 <script type="module">
@@ -64,13 +73,14 @@ async function load(){
   render();
 }
 function render(){
+  $('#auth').textContent=user?'Вийти':'Увійти';$('#auth').title=user?user.email:'';
   const id=mapId();
   if(!id){
     const keys=Object.keys(MAPS);
     app.innerHTML='<div class="ring"><div class="core">Обери<br>карту</div>'+keys.map((k,i)=>{
       const a=(90+180/keys.length-i*360/keys.length)*Math.PI/180;
-      return `<a href="#${k}" title="${MAPS[k]}" aria-label="${MAPS[k]}" style="left:${50+37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%"><img src="${k}.png" alt="" onerror="${FALLBACK}"></a>`}).join('')+'</div>'+authBar();
-    bindAuth();return;
+      return `<a href="#${k}" title="${MAPS[k]}" aria-label="${MAPS[k]}" style="left:${50+37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%"><img src="${k}.png" alt="" onerror="${FALLBACK}"></a>`}).join('')+'</div>';
+    return;
   }
   const list=nades.filter(n=>n.map===id&&n.type===type);
   const groups=[];
@@ -78,18 +88,17 @@ function render(){
     const g=groups.find(g=>Math.hypot(g[0].x-n.x,g[0].y-n.y)<3);
     g?g.push(n):groups.push([n]);
   });
-  const old=list.filter(n=>!has(n.x));
   const btn=(attr,v,cur,label)=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${label}</button>`;
-  app.innerHTML=`<h2>${MAPS[id]}</h2>
-  <div class="bar">${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,type,t)).join('')}
-  ${user?'<button id="add">+ Додати</button>':''}</div>
-  ${pick?`<p class="hint">${pick.land?'2/2: клікни, ЗВІДКИ кидати':'1/2: клікни, КУДИ падає граната'} <button id="cancel">Скасувати</button></p>`:''}
+  app.innerHTML=`<div class="layout"><aside class="side"><h2>${MAPS[id]}</h2>
+  ${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,type,t)).join('')}
+  ${user?'<button id="add">+ Додати</button>':''}
+  ${pick?`<p class="hint">${pick.land?'2/2: клікни, ЗВІДКИ кидати':'1/2: клікни, КУДИ падає граната'}</p><button id="cancel">Скасувати</button>`:''}
+  <hr>${list.map(n=>`<button data-nade="${n.id}">${esc(n.title)}${has(n.x)?'':' (без точки)'}</button>`).join('')}</aside>
   <div class="radar" id="radar"><img src="${id}_map.png" alt="Завантажте картинку ${id}_map.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
-  ${groups.map((g,i)=>`<button class="dot ${type}" data-g="${i}" style="left:${g[0].x}%;top:${g[0].y}%">${g.length>1?g.length:''}</button>`).join('')}</div>
-  ${old.length?'<p>Без точки на мапі:</p><div class="bar">'+old.map(n=>`<button data-old="${n.id}">${esc(n.title)}</button>`).join('')+'</div>':''}
-  ${authBar()}`;
+  ${groups.map((g,i)=>`<button class="dot ${type}" data-g="${i}" style="left:${g[0].x}%;top:${g[0].y}%">${g.length>1?g.length:''}</button><span class="tag" style="left:${g[0].x}%;top:${g[0].y}%">${esc([...new Set(g.map(n=>n.title))].join(' / '))}</span>`).join('')}
+  ${pick&&pick.land?`<span class="dot ${type}" style="left:${pick.land.x}%;top:${pick.land.y}%"></span>`:''}</div></div>`;
   app.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{type=b.dataset.type;pick=null;render()});
-  app.querySelectorAll('[data-old]').forEach(b=>b.onclick=()=>view(nades.find(n=>n.id===b.dataset.old)));
+  app.querySelectorAll('[data-nade]').forEach(b=>b.onclick=()=>view(nades.find(n=>n.id===b.dataset.nade)));
   app.querySelectorAll('[data-g]').forEach(b=>b.onclick=e=>{
     if(pick)return;
     e.stopPropagation();
@@ -104,11 +113,9 @@ function render(){
     if(!pick.land){pick.land=p;render()}
     else{const n=pick.nade||{},l=pick.land;pick=null;render();form({...n,x:l.x,y:l.y,fromX:p.x,fromY:p.y})}
   };
-  bindAuth();
 }
 function pos(e,el){const r=el.getBoundingClientRect();return{x:+((e.clientX-r.left)/r.width*100).toFixed(2),y:+((e.clientY-r.top)/r.height*100).toFixed(2)}}
-function authBar(){return `<div class="bar"><button id="auth">${user?'Вийти ('+esc(user.email)+')':'Увійти для редагування'}</button></div>`}
-function bindAuth(){$('#auth').onclick=()=>user?signOut(auth):signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>alert(e.message))}
+$('#auth').onclick=()=>user?signOut(auth):signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>alert(e.message));
 function open(html){dlg.innerHTML='<button id="x">✕ Закрити</button>'+html;$('#x').onclick=()=>dlg.close();if(!dlg.open)dlg.showModal()}
 function choose(g){
   open('<h2>Звідки кидати?</h2><div class="bar">'+g.map((n,i)=>`<button data-i="${i}">${esc(n.title)}</button>`).join('')+'</div>');
@@ -155,8 +162,9 @@ async function form(n){
   let aim={x:n.aimX,y:n.aimY};
   const opts=(a,cur)=>a.map(v=>`<option ${v===cur?'selected':''}>${v}</option>`).join('');
   open(`<form id="f"><h2>Граната</h2>
-  <input name="title" placeholder="Назва (напр. Xbox з T-спавну)" required value="${esc(n.title)}">
+  <input name="title" placeholder="Коротко, що закриває (напр. Xbox)" maxlength="20" required value="${esc(n.title)}">
   <select name="type">${opts(['Smoke','Flash','Molotov','HE'],n.type||type)}</select>
+  ${has(n.x)?`<div class="shot" style="max-width:320px"><img src="${esc(n.map||mapId())}_map.png" alt=""><span id="land" class="dot ${esc(n.type||type)}" style="left:${+n.x}%;top:${+n.y}%"></span>${has(n.fromX)?`<span class="dot from" style="left:${+n.fromX}%;top:${+n.fromY}%"></span>`:''}</div>`:''}
   <select name="throwHow">${opts(THROWS,n.throwHow)}</select>
   <textarea name="desc" rows="3" placeholder="Підказка">${esc(n.desc)}</textarea>
   <label>Скрін: де стати</label><input type="file" accept="image/*" data-img="stand">
@@ -168,6 +176,7 @@ async function form(n){
     $('#aimBox').innerHTML=im.aim?`<img src="${esc(im.aim)}" alt="">${has(aim.x)?`<span class="mark" style="left:${aim.x}%;top:${aim.y}%"></span>`:''}`:'';
   };
   draw();
+  $('#f').elements.type.onchange=e=>{if($('#land'))$('#land').className='dot '+e.target.value};
   $('#aimBox').onclick=e=>{if(im.aim){aim=pos(e,$('#aimBox'));draw()}};
   dlg.querySelectorAll('[data-img]').forEach(i=>i.onchange=async()=>{
     if(!i.files[0])return;
