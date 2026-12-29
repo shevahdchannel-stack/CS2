@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS2 Nades Hub</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#0d1015;color:#eef1f6;line-height:1.5}
+header{text-align:center;padding:16px}
+header a{color:#eef1f6;text-decoration:none;font-size:1.6rem;font-weight:800;text-transform:uppercase}
+header span,h2{color:#f59e0b}
+main{max-width:860px;margin:auto;padding:0 12px 40px}
+button,input,select,textarea{font:inherit;color:inherit;background:#161b24;border:1px solid #262e3d;border-radius:8px;padding:7px 12px}
+button{cursor:pointer}
+button.on{background:#f59e0b;color:#0d1015;border-color:#f59e0b}
+.ring{position:relative;width:min(94vw,520px);aspect-ratio:1;margin:auto}
+.ring a{position:absolute;width:24%;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #262e3d;border-radius:14px;overflow:hidden;background:#161b24;color:#fff;text-decoration:none;font-weight:800}
+.ring::before{content:'';position:absolute;inset:13%;border-radius:50%;border:1px dashed #ffffff22}
+.core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36%;aspect-ratio:1;border-radius:50%;border:2px solid #262e3d;background:#161b24;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;color:#f59e0b;text-transform:uppercase}
+.ring a:hover{border-color:#f59e0b}
+.ring img{width:100%;height:100%;object-fit:cover;display:block}
+.ring b{position:absolute;bottom:0;width:100%;text-align:center;background:#000b;font-size:.8rem}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;align-items:center}
+.radar{position:relative;background:#161b24;border-radius:12px;min-height:300px}
+.radar>img{width:100%;display:block;border-radius:12px}
+.radar svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dot{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;padding:0;border:2px solid #fff;color:#000;font-size:.75rem;font-weight:800}
+.Smoke{background:#cbd5e1}.Flash{background:#fde047}.Molotov{background:#f87171}.HE{background:#4ade80}
+.from{width:18px;height:18px;background:#3b82f6}
+dialog{margin:auto;width:min(96vw,900px);max-height:92vh;background:#12161e;color:#eef1f6;border:1px solid #262e3d;border-radius:14px;padding:16px}
+dialog::backdrop{background:#000c}
+dialog input,dialog select,dialog textarea{width:100%;margin-bottom:10px}
+.shot{position:relative;margin:6px 0 14px}
+.shot img{width:100%;display:block;border-radius:8px}
+.mark{position:absolute;width:22px;height:22px;border:3px solid #f0f;border-radius:50%;transform:translate(-50%,-50%)}
+.hint{color:#f59e0b;font-weight:700}
+pre{white-space:pre-wrap;font:inherit}
+</style>
+</head>
+<body>
+<header><a href="#">CS2 <span>Nades</span> Hub</a></header>
+<main id="app">Завантаження...</main>
+<dialog id="dlg"></dialog>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,getDocs,getDoc,doc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const fb=initializeApp({apiKey:"AIzaSyCUWbugszl1CCbfstJ48TpogUoeMUCQLqw",authDomain:"cs-2-nades.firebaseapp.com",projectId:"cs-2-nades",appId:"1:752683800714:web:e565ece9bfe7ea6b27b573"});
+const db=getFirestore(fb),auth=getAuth(fb);
+const MAPS={dust2:'Dust 2',mirage:'Mirage',inferno:'Inferno',anubis:'Anubis',cache:'Cache',ancient:'Ancient',nuke:'Nuke'};
+const THROWS=['Звичайний кидок (ЛКМ)','Слабкий кидок (ПКМ)','Середній кидок (ЛКМ+ПКМ)','Jumpthrow (стрибок + кидок)','Крок (W) + Jumpthrow','Біг + кидок','Біг + Jumpthrow','Присівши'];
+const FALLBACK="if(this.src.endsWith('.png'))this.src=this.src.slice(0,-3)+'jpg';else this.remove()".replace(/'/g,'&#39;');
+let nades=[],user=null,type='Smoke',side='ALL',pick=null;
+const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const has=v=>typeof v==='number';
+const mapId=()=>MAPS[location.hash.slice(1)]?location.hash.slice(1):null;
+
+async function load(){
+  try{nades=(await getDocs(collection(db,'nades'))).docs.map(d=>({id:d.id,...d.data()}))}
+  catch(e){alert('Не вдалося завантажити базу: '+e.message)}
+  render();
+}
+function render(){
+  const id=mapId();
+  if(!id){
+    const keys=Object.keys(MAPS);
+    app.innerHTML='<div class="ring"><div class="core">Обери<br>карту</div>'+keys.map((k,i)=>{
+      const a=(90+180/keys.length-i*360/keys.length)*Math.PI/180;
+      return `<a href="#${k}" style="left:${50+37*Math.cos(a)}%;top:${50+37*Math.sin(a)}%"><img src="${k}.png" alt="" onerror="${FALLBACK}"><b>${MAPS[k]}</b></a>`}).join('')+'</div>'+authBar();
+    bindAuth();return;
+  }
+  const list=nades.filter(n=>n.map===id&&n.type===type&&(side==='ALL'||n.side===side));
+  const groups=[];
+  list.filter(n=>has(n.x)).forEach(n=>{
+    const g=groups.find(g=>Math.hypot(g[0].x-n.x,g[0].y-n.y)<3);
+    g?g.push(n):groups.push([n]);
+  });
+  const old=list.filter(n=>!has(n.x));
+  const btn=(attr,v,cur,label)=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${label}</button>`;
+  app.innerHTML=`<h2>${MAPS[id]}</h2>
+  <div class="bar">${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,type,t)).join('')} | ${btn('side','ALL',side,'Всі')}${btn('side','T',side,'T')}${btn('side','CT',side,'CT')}
+  ${user?'<button id="add">+ Додати</button>':''}</div>
+  ${pick?`<p class="hint">${pick.land?'2/2: клікни, ЗВІДКИ кидати':'1/2: клікни, КУДИ падає граната'} <button id="cancel">Скасувати</button></p>`:''}
+  <div class="radar" id="radar"><img src="${id}.png" alt="Завантажте картинку ${id}.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
+  ${groups.map((g,i)=>`<button class="dot ${type}" data-g="${i}" style="left:${g[0].x}%;top:${g[0].y}%">${g.length>1?g.length:''}</button>`).join('')}</div>
+  ${old.length?'<p>Без точки на мапі:</p><div class="bar">'+old.map(n=>`<button data-old="${n.id}">${esc(n.title)}</button>`).join('')+'</div>':''}
+  ${authBar()}`;
+  app.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{type=b.dataset.type;pick=null;render()});
+  app.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{side=b.dataset.side;render()});
+  app.querySelectorAll('[data-old]').forEach(b=>b.onclick=()=>view(nades.find(n=>n.id===b.dataset.old)));
+  app.querySelectorAll('[data-g]').forEach(b=>b.onclick=e=>{
+    if(pick)return;
+    e.stopPropagation();
+    const g=groups[b.dataset.g];
+    g.length>1?choose(g):view(g[0]);
+  });
+  if($('#add'))$('#add').onclick=()=>{pick={};render()};
+  if($('#cancel'))$('#cancel').onclick=()=>{pick=null;render()};
+  $('#radar').onclick=e=>{
+    if(!pick)return;
+    const p=pos(e,$('#radar'));
+    if(!pick.land){pick.land=p;render()}
+    else{const n=pick.nade||{},l=pick.land;pick=null;render();form({...n,x:l.x,y:l.y,fromX:p.x,fromY:p.y})}
+  };
+  bindAuth();
+}
+function pos(e,el){const r=el.getBoundingClientRect();return{x:+((e.clientX-r.left)/r.width*100).toFixed(2),y:+((e.clientY-r.top)/r.height*100).toFixed(2)}}
+function authBar(){return `<div class="bar"><button id="auth">${user?'Вийти ('+esc(user.email)+')':'Увійти для редагування'}</button></div>`}
+function bindAuth(){$('#auth').onclick=()=>user?signOut(auth):signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>alert(e.message))}
+function open(html){dlg.innerHTML='<button id="x">✕ Закрити</button>'+html;$('#x').onclick=()=>dlg.close();if(!dlg.open)dlg.showModal()}
+function choose(g){
+  open('<h2>Звідки кидати?</h2><div class="bar">'+g.map((n,i)=>`<button data-i="${i}">${esc(n.title)} (${esc(n.side)})</button>`).join('')+'</div>');
+  dlg.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>view(g[b.dataset.i]));
+}
+async function images(id){
+  if(!id)return{};
+  return (await getDoc(doc(db,'nadeImages',id))).data()||{};
+}
+async function view(n){
+  open('<p>Завантаження...</p>');
+  let im;
+  try{im=await images(n.id)}catch(e){im={}}
+  const video=/^https?:\/\//i.test(n.videoUrl||'')?`<p><a style="color:#f59e0b" target="_blank" rel="noopener" href="${esc(n.videoUrl)}">Відео ↗</a></p>`:'';
+  const mini=has(n.x)&&has(n.fromX)?`<h2>Мапа</h2><div class="shot"><img src="${esc(n.map)}.png" alt="" onerror="${FALLBACK}">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><line x1="${+n.fromX}" y1="${+n.fromY}" x2="${+n.x}" y2="${+n.y}" stroke="#f59e0b" stroke-width=".6" stroke-dasharray="2"/></svg>
+    <span class="dot from" style="left:${+n.fromX}%;top:${+n.fromY}%"></span><span class="dot ${esc(n.type)}" style="left:${+n.x}%;top:${+n.y}%"></span></div>`:'';
+  open(`<h2>${esc(n.title)}</h2><p><b>Як кидати:</b> ${esc(n.throwHow||'не вказано')}</p><pre>${esc(n.desc)}</pre>
+  ${im.stand?`<h2>Де стати</h2><div class="shot"><img src="${esc(im.stand)}" alt=""></div>`:''}
+  ${im.aim?`<h2>Приціл</h2><div class="shot"><img src="${esc(im.aim)}" alt="">${has(n.aimX)?`<span class="mark" style="left:${+n.aimX}%;top:${+n.aimY}%"></span>`:''}</div>`:''}
+  ${video}${mini}
+  ${user?'<div class="bar"><button id="ed">Редагувати</button><button id="mv">Змінити точки</button><button id="del">Видалити</button></div>':''}`);
+  if(!user)return;
+  $('#ed').onclick=()=>form(n);
+  $('#mv').onclick=()=>{dlg.close();pick={nade:n};render()};
+  $('#del').onclick=async()=>{
+    if(!confirm('Видалити "'+n.title+'"?'))return;
+    try{const b=writeBatch(db);b.delete(doc(db,'nades',n.id));b.delete(doc(db,'nadeImages',n.id));await b.commit();dlg.close();load()}
+    catch(e){alert(e.message)}
+  };
+}
+// Стискаємо скріншот, щоб він вмістився в базу
+async function shrink(file){
+  const img=await createImageBitmap(file),k=Math.min(1,1280/img.width),c=document.createElement('canvas');
+  c.width=img.width*k;c.height=img.height*k;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  let q=.8,out=c.toDataURL('image/jpeg',q);
+  while(out.length>400000&&q>.3)out=c.toDataURL('image/jpeg',q-=.1);
+  return out;
+}
+async function form(n){
+  let im;
+  try{im={...await images(n.id)}}catch(e){return alert(e.message)}
+  let aim={x:n.aimX,y:n.aimY};
+  const opts=(a,cur)=>a.map(v=>`<option ${v===cur?'selected':''}>${v}</option>`).join('');
+  open(`<form id="f"><h2>Граната</h2>
+  <input name="title" placeholder="Назва (напр. Xbox з T-спавну)" required value="${esc(n.title)}">
+  <select name="type">${opts(['Smoke','Flash','Molotov','HE'],n.type||type)}</select>
+  <select name="side">${opts(['T','CT'],n.side||(side==='CT'?'CT':'T'))}</select>
+  <select name="throwHow">${opts(THROWS,n.throwHow)}</select>
+  <textarea name="desc" rows="3" placeholder="Підказка">${esc(n.desc)}</textarea>
+  <label>Скрін: де стати</label><input type="file" accept="image/*" data-img="stand">
+  <label>Скрін: куди ставити приціл (потім клікни по точці прицілу)</label><input type="file" accept="image/*" data-img="aim">
+  <div class="shot" id="aimBox"></div>
+  <input name="videoUrl" type="url" placeholder="Посилання на відео (необов'язково)" value="${esc(n.videoUrl)}">
+  <button class="on" id="save">Зберегти</button></form>`);
+  const draw=()=>{
+    $('#aimBox').innerHTML=im.aim?`<img src="${esc(im.aim)}" alt="">${has(aim.x)?`<span class="mark" style="left:${aim.x}%;top:${aim.y}%"></span>`:''}`:'';
+  };
+  draw();
+  $('#aimBox').onclick=e=>{if(im.aim){aim=pos(e,$('#aimBox'));draw()}};
+  dlg.querySelectorAll('[data-img]').forEach(i=>i.onchange=async()=>{
+    if(!i.files[0])return;
+    $('#save').disabled=true;
+    try{im[i.dataset.img]=await shrink(i.files[0]);if(i.dataset.img==='aim')aim={};draw()}
+    catch(e){alert('Не вдалося прочитати картинку')}
+    $('#save').disabled=false;
+  });
+  $('#f').onsubmit=async e=>{
+    e.preventDefault();$('#save').disabled=true;
+    const data=Object.fromEntries(new FormData($('#f')));
+    data.map=n.map||mapId();
+    for(const k of ['x','y','fromX','fromY'])if(has(n[k]))data[k]=n[k];
+    if(has(aim.x)){data.aimX=aim.x;data.aimY=aim.y}
+    data.createdAt=n.createdAt||serverTimestamp();
+    try{
+      const ref=n.id?doc(db,'nades',n.id):doc(collection(db,'nades')),b=writeBatch(db);
+      b.set(ref,data);b.set(doc(db,'nadeImages',ref.id),im);
+      await b.commit();type=data.type;side='ALL';dlg.close();load();
+    }catch(err){alert('Помилка: '+err.message);$('#save').disabled=false}
+  };
+}
+addEventListener('hashchange',()=>{pick=null;dlg.close();render()});
+onAuthStateChanged(auth,u=>{user=u;render()});
+load();
+</script>
+</body>
+</html>
