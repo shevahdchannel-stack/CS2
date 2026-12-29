@@ -40,9 +40,17 @@ header{position:relative}
 .title{text-align:center}
 .radar{width:100%;max-width:max(320px,calc(100vh - 150px));margin:auto}
 .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start}
-.shots .shot{width:fit-content;max-width:100%;margin:4px auto}
+.shots .shot{position:relative;width:fit-content;max-width:100%;margin:4px auto}
 .shots img{width:auto;max-width:100%;max-height:calc(100vh - 260px)}
 @media(max-width:760px){header{text-align:left}.layout{grid-template-columns:1fr}.side.types{flex-direction:row;flex-wrap:wrap}.list{max-height:none}}
+dialog{margin:auto;width:min(94vw,560px);max-height:92vh;background:#12161e;color:#eef1f6;border:1px solid #262e3d;border-radius:14px;padding:16px}
+dialog::backdrop{background:#000c}
+dialog input,dialog select,dialog textarea{width:100%;margin-bottom:10px}
+.shot{position:relative;margin:6px 0 14px}
+.shot img{width:100%;display:block;border-radius:8px}
+.mark{position:absolute;width:22px;height:22px;border:3px solid #f0f;border-radius:50%;transform:translate(-50%,-50%)}
+.hint{color:#f59e0b;font-weight:700}
+pre{white-space:pre-wrap;font:inherit}
 </style>
 </head>
 <body>
@@ -183,7 +191,7 @@ async function form(n){
   open(`<form id="f"><h2>Граната</h2>
   <input name="title" placeholder="Коротко, що закриває (напр. Xbox)" maxlength="20" required value="${esc(n.title)}">
   <select name="type">${opts(['Smoke','Flash','Molotov','HE'],n.type||type)}</select>
-  ${has(n.x)?`<div class="shot" style="max-width:320px"><img src="${esc(n.map||mapId())}_map.png" alt=""><span id="land" class="dot ${esc(n.type||type)}" style="left:${+n.x}%;top:${+n.y}%"></span>${has(n.fromX)?`<span class="dot from" style="left:${+n.fromX}%;top:${+n.fromY}%"></span>`:''}</div>`:''}
+  ${has(n.x)?`<div class="shot" style="max-width:220px;margin:0 auto 10px"><img src="${esc(n.map||mapId())}_map.png" alt=""><span id="land" class="dot ${esc(n.type||type)}" style="left:${+n.x}%;top:${+n.y}%"></span>${has(n.fromX)?`<span class="dot from" style="left:${+n.fromX}%;top:${+n.fromY}%"></span>`:''}</div>`:''}
   <select name="throwHow">${opts(THROWS,n.throwHow)}</select>
   <textarea name="desc" rows="3" placeholder="Підказка">${esc(n.desc)}</textarea>
   <label>Скрін: де стати</label><input type="file" accept="image/*" data-img="stand">
