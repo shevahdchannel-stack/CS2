@@ -154,25 +154,15 @@ async function view(n){
   try{im=await images(n.id)}catch(e){im={}}
   if(location.hash!==here)return;
   const video=/^https?:\/\//i.test(n.videoUrl||'')?`<a style="color:#f59e0b" target="_blank" rel="noopener" href="${esc(n.videoUrl)}">Відео ↗</a>`:'';
-  const mini=has(n.x)&&has(n.fromX)?`<div><b>Карта</b><div class="shot"><img src="${esc(n.map)}_map.png" alt="">
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><line x1="${+n.fromX}" y1="${+n.fromY}" x2="${+n.x}" y2="${+n.y}" stroke="#f59e0b" stroke-width=".6" stroke-dasharray="2"/></svg>
-    <span class="dot from" style="left:${+n.fromX}%;top:${+n.fromY}%"></span><span class="dot ${esc(n.type)}" style="left:${+n.x}%;top:${+n.y}%"></span></div></div>`:'';
-  app.innerHTML=`<div class="bar"><button id="back">← Повернутись до карти</button><h2>${esc(n.title)}</h2>
-  ${user?'<button id="ed">Редагувати</button><button id="mv">Змінити точки</button><button id="del">Видалити</button>':''}</div>
-  <p><b>Як кидати:</b> ${esc(n.throwHow||'не вказано')} ${video}</p><pre>${esc(n.desc)}</pre>
+  app.innerHTML=`<div class="bar"><button id="back">← Повернутись до карти</button>${user?'<button id="ed">Редагувати</button>':''}</div>
+  <h2 class="title">${esc(n.title)}</h2>
+  <p class="title"><b>Як кидати:</b> ${esc(n.throwHow||'не вказано')} ${video}</p><pre class="title">${esc(n.desc)}</pre>
   <div class="shots">
-  ${im.stand?`<div><b>Де стати</b><div class="shot"><img src="${esc(im.stand)}" alt=""></div></div>`:''}
-  ${im.aim?`<div><b>Приціл</b><div class="shot"><img src="${esc(im.aim)}" alt="">${has(n.aimX)?`<span class="mark" style="left:${+n.aimX}%;top:${+n.aimY}%"></span>`:''}</div></div>`:''}
-  ${mini}</div>`;
+  ${im.stand?`<div><h2 class="title">Де стати</h2><div class="shot"><img src="${esc(im.stand)}" alt=""></div></div>`:''}
+  ${im.aim?`<div><h2 class="title">Приціл</h2><div class="shot"><img src="${esc(im.aim)}" alt="">${has(n.aimX)?`<span class="mark" style="left:${+n.aimX}%;top:${+n.aimY}%"></span>`:''}</div></div>`:''}
+  </div>`;
   $('#back').onclick=()=>{type=n.type;location.hash=n.map};
-  if(!user)return;
-  $('#ed').onclick=()=>form(n);
-  $('#mv').onclick=()=>{type=n.type;nextPick={nade:n};location.hash=n.map};
-  $('#del').onclick=async()=>{
-    if(!confirm('Видалити "'+n.title+'"?'))return;
-    try{const b=writeBatch(db);b.delete(doc(db,'nades',n.id));b.delete(doc(db,'nadeImages',n.id));await b.commit();type=n.type;location.hash=n.map;load()}
-    catch(e){alert(e.message)}
-  };
+  if(user)$('#ed').onclick=()=>form(n);
 }
 // Стискаємо скріншот, щоб він вмістився в базу
 async function shrink(file){
@@ -198,7 +188,16 @@ async function form(n){
   <label>Скрін: куди ставити приціл (потім клікни по точці прицілу)</label><input type="file" accept="image/*" data-img="aim">
   <div class="shot" id="aimBox"></div>
   <input name="videoUrl" type="url" placeholder="Посилання на відео (необов'язково)" value="${esc(n.videoUrl)}">
-  <button class="on" id="save">Зберегти</button></form>`);
+  <button class="on" id="save">Зберегти</button>
+  ${n.id?'<div class="bar"><button type="button" id="mv">Змінити точки на карті</button><button type="button" id="del">Видалити гранату</button></div>':''}</form>`);
+  if(n.id){
+    $('#mv').onclick=()=>{type=n.type;nextPick={nade:n};dlg.close();location.hash=n.map};
+    $('#del').onclick=async()=>{
+      if(!confirm('Видалити "'+n.title+'"?'))return;
+      try{const b=writeBatch(db);b.delete(doc(db,'nades',n.id));b.delete(doc(db,'nadeImages',n.id));await b.commit();type=n.type;dlg.close();location.hash=n.map;load()}
+      catch(e){alert(e.message)}
+    };
+  }
   const draw=()=>{
     $('#aimBox').innerHTML=im.aim?`<img src="${esc(im.aim)}" alt="">${has(aim.x)?`<span class="mark" style="left:${aim.x}%;top:${aim.y}%"></span>`:''}`:'';
   };
