@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CS2NADES</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d1015'/%3E%3Ccircle cx='30' cy='40' r='17' fill='%23f59e0b'/%3E%3Crect x='22' y='14' width='16' height='12' rx='3' fill='%23f59e0b'/%3E%3Cpath d='M36 17h10l5 18' fill='none' stroke='%23eef1f6' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='19' cy='15' r='6' fill='none' stroke='%23eef1f6' stroke-width='4'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:#0d1015;color:#eef1f6;line-height:1.5}
@@ -36,6 +37,7 @@ header{position:relative}
 .layout{display:grid;grid-template-columns:120px minmax(0,1fr) 190px;gap:14px;align-items:start}
 .side{display:flex;flex-direction:column;gap:6px}
 .side button{text-align:left}
+.types button{display:flex;justify-content:space-between;gap:10px}
 .list{max-height:calc(100vh - 210px);overflow-y:auto;display:flex;flex-direction:column;gap:6px}
 .title{text-align:center}
 .radar{width:min(100%,max(320px,(100vh - 100px) * var(--r,1)));margin:auto}
@@ -104,7 +106,7 @@ function render(){
   const btn=(attr,v,cur,label)=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${label}</button>`;
   const at=(o,a='x',b='y')=>`left:${+o[a]}%;top:${+o[b]}%`;
   app.innerHTML=`<div class="layout"><aside class="side types"><b>Тип гранати</b>
-  ${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,type,t)).join('')}</aside>
+  ${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,type,`<span>${t}</span><span>${nades.filter(n=>n.map===id&&n.type===t).length}</span>`)).join('')}</aside>
   <section><h2 class="title">${MAPS[id]}</h2>
   ${pick?`<p class="hint title">${pick.land?'2/2: клікни, ЗВІДКИ кидати':'1/2: клікни, КУДИ падає граната'} <button id="cancel">Скасувати</button></p>`:''}
   <div class="radar" id="radar"><img src="${id}_map.png" alt="Завантажте картинку ${id}_map.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
