@@ -70,7 +70,7 @@ const db=getFirestore(fb),auth=getAuth(fb);
 const MAPS={dust2:'Dust 2',mirage:'Mirage',inferno:'Inferno',anubis:'Anubis',cache:'Cache',ancient:'Ancient',nuke:'Nuke'};
 const THROWS=['Звичайний кидок (ЛКМ)','Слабкий кидок (ПКМ)','Середній кидок (ЛКМ+ПКМ)','Jumpthrow (стрибок + кидок)','Крок (W) + Jumpthrow','Біг + кидок','Біг + Jumpthrow','Присівши'];
 const FALLBACK="if(this.src.endsWith('.png'))this.src=this.src.slice(0,-3)+'jpg';else this.remove()".replace(/'/g,'&#39;');
-let nades=[],user=null,type='Smoke',pick=null,nextPick=null,loaded=false;
+let nades=[],user=null,type='Smoke',side='ALL',exec=null,pick=null,nextPick=null,loaded=false;
 const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number';
@@ -98,10 +98,10 @@ function render(){
     if(n)view(n);else app.innerHTML=loaded?`<p>Гранату не знайдено. <a style="color:#f59e0b" href="#${id}">До карти</a></p>`:'Завантаження...';
     return;
   }
-  const list=nades.filter(n=>n.map===id&&n.type===type);
+  const list=nades.filter(n=>n.map===id&&(exec?n.exec===exec:n.type===type)&&(side==='ALL'||n.side===side));
   const groups=[];
   list.filter(n=>has(n.x)).forEach(n=>{
-    const g=groups.find(g=>Math.hypot(g[0].x-n.x,g[0].y-n.y)<3);
+    const g=groups.find(g=>g[0].type===n.type&&Math.hypot(g[0].x-n.x,g[0].y-n.y)<3);
     g?g.push(n):groups.push([n]);
   });
   const froms=[];
@@ -111,22 +111,28 @@ function render(){
   });
   const btn=(attr,v,cur,label)=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${label}</button>`;
   const at=(o,a='x',b='y')=>`left:${+o[a]}%;top:${+o[b]}%`;
-  app.innerHTML=`<div class="layout"><aside class="side types"><b>Тип гранати</b>
-  ${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,type,`<span>${t}</span><span>${nades.filter(n=>n.map===id&&n.type===t).length}</span>`)).join('')}</aside>
+  const item=n=>`<button data-nade="${n.id}">${esc(n.title)}${n.side?` <small>[${esc(n.side)}]</small>`:''}${exec?` <small>${esc(n.type)}</small>`:''}${n.fromTitle?`<br><small>з: ${esc(n.fromTitle)}</small>`:''}${has(n.x)?'':' (без точки)'}</button>`;
+  app.innerHTML=`<div class="layout"><aside class="side types"><b>Сторона</b>
+  ${[['ALL','Всі'],['T','T'],['CT','CT']].map(([v,l])=>btn('side',v,side,l)).join('')}<b>Тип гранати</b>
+  ${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,exec?'':type,`<span>${t}</span><span>${nades.filter(n=>n.map===id&&n.type===t&&(side==='ALL'||n.side===side)).length}</span>`)).join('')}
+  ${side==='CT'?'':'<b>Виконання (T)</b>'+['A','B'].map(x=>btn('exec',x,exec,'Exec '+x)).join('')}</aside>
   <section><h2 class="title">${MAPS[id]}</h2>
   ${pick?`<p class="hint title">${pick.land?'2/2: клікни, ЗВІДКИ кидати':'1/2: клікни, КУДИ падає граната'} <button id="cancel">Скасувати</button></p>`:''}
   <div class="radar" id="radar"><img src="${id}_map.png" alt="Завантажте картинку ${id}_map.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
   <svg viewBox="0 0 100 100" preserveAspectRatio="none">${groups.map((g,i)=>g.filter(n=>has(n.fromX)).map(n=>`<line class="hov" data-h="${i}" data-n="${n.id}" x1="${+n.fromX}" y1="${+n.fromY}" x2="${+n.x}" y2="${+n.y}"/>`).join('')).join('')}</svg>
-  ${groups.map((g,i)=>g.filter(n=>has(n.fromX)).map(n=>`<span class="dot from hov" data-h="${i}" data-n="${n.id}" style="${at(n,'fromX','fromY')}"></span>`).join('')
-    +`<button class="dot ${type}" data-g="${i}" style="${at(g[0])}">${g.length>1?g.length:''}</button><span class="tag hov" data-h="${i}" style="${at(g[0])}">${esc([...new Set(g.map(n=>n.title))].join(' / '))}</span>`).join('')}
+  ${groups.map((g,i)=>g.filter(n=>has(n.fromX)).map(n=>`<span class="dot from hov" data-h="${i}" data-n="${n.id}" style="${at(n,'fromX','fromY')}"></span>${n.fromTitle?`<span class="tag hov" data-h="${i}" data-n="${n.id}" style="${at(n,'fromX','fromY')}">${esc(n.fromTitle)}</span>`:''}`).join('')
+    +`<button class="dot ${g[0].type}" data-g="${i}" style="${at(g[0])}">${g.length>1?g.length:''}</button><span class="tag hov" data-h="${i}" style="${at(g[0])}">${esc([...new Set(g.map(n=>n.title))].join(' / '))}</span>`).join('')}
   ${pick?'':froms.map((g,j)=>g.length>1?`<button class="dot from multi" data-f="${j}" style="${at(g[0],'fromX','fromY')}"></button>`:'').join('')}
   ${pick&&pick.land?nades.filter(n=>n.map===id&&has(n.fromX)).map(n=>`<span class="dot from ghost" style="${at(n,'fromX','fromY')}"></span>`).join(''):''}
   ${pick&&pick.land?`<span class="dot ${type}" style="${at(pick.land)}"></span>`:''}</div></section>
   <aside class="side">${user?'<button id="add" class="on">+ Додати гранату</button>':''}
-  <b>Гранати (${list.length})</b><div class="list">${list.map(n=>`<button data-nade="${n.id}">${esc(n.title)}${has(n.x)?'':' (без точки)'}</button>`).join('')||'<span>Поки порожньо</span>'}</div></aside></div>`;
+  <b>Гранати (${list.length})</b><div class="list">${side==='CT'?'':['A','B'].filter(x=>!exec||x===exec).map(x=>`<b class="hint">Exec ${x}</b>${list.filter(n=>n.exec===x).map(item).join('')||'<small>Поки порожньо</small>'}`).join('')}
+  ${exec?'':`<b>Інші</b>${list.filter(n=>side==='CT'||!n.exec).map(item).join('')||'<small>Поки порожньо</small>'}`}</div></aside></div>`;
   const img=$('#radar img'),fit=()=>img.naturalWidth&&img.parentElement.style.setProperty('--r',img.naturalWidth/img.naturalHeight);
   img.addEventListener('load',fit);fit();
-  app.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{type=b.dataset.type;pick=null;render()});
+  app.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{type=b.dataset.type;exec=null;pick=null;render()});
+  app.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{side=b.dataset.side;if(side==='CT')exec=null;pick=null;render()});
+  app.querySelectorAll('[data-exec]').forEach(b=>b.onclick=()=>{exec=b.dataset.exec;pick=null;render()});
   app.querySelectorAll('[data-nade]').forEach(b=>b.onclick=()=>go(nades.find(n=>n.id===b.dataset.nade)));
   app.querySelectorAll('[data-g]').forEach(b=>b.onclick=e=>{
     if(pick)return;
@@ -153,7 +159,7 @@ function render(){
     });
     b.onmouseenter=b.onfocus=()=>show(true);
     b.onmouseleave=b.onblur=()=>show(false);
-    b.onclick=e=>{e.stopPropagation();choose(g,'Звідси кидають:')};
+    b.onclick=e=>{e.stopPropagation();choose(g,'Звідси кидають:',n=>n.title)};
   });
   if($('#add'))$('#add').onclick=()=>{pick={};render()};
   if($('#cancel'))$('#cancel').onclick=()=>{pick=null;render()};
@@ -165,17 +171,17 @@ function render(){
     const click=p;
     nades.filter(n=>n.map===id&&has(n[a])&&n.id!==pick.nade?.id).forEach(n=>{
       const d=Math.hypot(n[a]-click.x,n[c]-click.y);
-      if(d<best){best=d;p={x:n[a],y:n[c]}}
+      if(d<best){best=d;p={x:n[a],y:n[c],name:pick.land?n.fromTitle:n.title}}
     });
     if(!pick.land){pick.land=p;render()}
-    else{const n=pick.nade||{},l=pick.land;pick=null;render();form({...n,x:l.x,y:l.y,fromX:p.x,fromY:p.y})}
+    else{const n=pick.nade||{},l=pick.land;pick=null;render();form({...n,title:n.title||l.name,fromTitle:n.fromTitle||p.name,x:l.x,y:l.y,fromX:p.x,fromY:p.y})}
   };
 }
 function pos(e,el){const r=el.getBoundingClientRect();return{x:+((e.clientX-r.left)/r.width*100).toFixed(2),y:+((e.clientY-r.top)/r.height*100).toFixed(2)}}
 $('#auth').onclick=()=>user?signOut(auth):signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>alert(e.message));
 function open(html){dlg.innerHTML='<button id="x">✕ Закрити</button>'+html;$('#x').onclick=()=>dlg.close();if(!dlg.open)dlg.showModal()}
-function choose(g,head='Звідки кидати?'){
-  open('<h2>'+head+'</h2><div class="bar">'+g.map((n,i)=>`<button data-i="${i}">${esc(n.title)}</button>`).join('')+'</div>');
+function choose(g,head='Звідки кидати?',label=n=>n.fromTitle||n.title){
+  open('<h2>'+head+'</h2><div class="bar">'+g.map((n,i)=>`<button data-i="${i}">${esc(label(n))}</button>`).join('')+'</div>');
   dlg.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>go(g[b.dataset.i]));
 }
 async function images(id){
@@ -190,11 +196,12 @@ async function view(n){
   if(location.hash!==here)return;
   const video=/^https?:\/\//i.test(n.videoUrl||'')?`<a style="color:#f59e0b" target="_blank" rel="noopener" href="${esc(n.videoUrl)}">Відео ↗</a>`:'';
   const near=(a,b,r)=>nades.filter(m=>m.id!==n.id&&m.map===n.map&&has(m[a])&&has(n[a])&&Math.hypot(m[a]-n[a],m[b]-n[b])<r);
-  const links=(head,arr)=>arr.length?`<div class="bar" style="justify-content:center"><b>${head}</b>${arr.map(m=>`<button data-go="${m.id}">${esc(m.title)} (${esc(m.type)})</button>`).join('')}</div>`:'';
+  const links=(head,arr,label)=>arr.length?`<div class="bar" style="justify-content:center"><b>${head}</b>${arr.map(m=>`<button data-go="${m.id}">${esc(label(m))} (${esc(m.type)})</button>`).join('')}</div>`:'';
   app.innerHTML=`<div class="bar"><button id="back">← Повернутись до карти</button>${user?'<button id="ed">Редагувати</button>':''}</div>
   <h2 class="title">${esc(n.title)}</h2>
+  ${n.fromTitle?`<p class="title">Звідки: <b>${esc(n.fromTitle)}</b></p>`:''}
   <p class="title hint">Як кидати: ${esc(n.throwHow||'не вказано')} ${video}</p><pre class="title">${esc(n.desc)}</pre>
-  ${links('Інші кидки в це місце:',near('x','y',3))}${links('З цієї ж позиції:',near('fromX','fromY',1.5))}
+  ${links('Інші кидки в це місце:',near('x','y',3),m=>m.fromTitle||m.title)}${links('З цієї ж позиції:',near('fromX','fromY',1.5),m=>m.title)}
   <div class="shots">
   ${im.stand?`<div><h2 class="title">Де стати</h2><div class="shot"><img src="${esc(im.stand)}" alt=""></div></div>`:''}
   ${im.aim?`<div><h2 class="title">Приціл</h2><div class="shot"><img src="${esc(im.aim)}" alt="">${has(n.aimX)?`<span class="mark" style="left:${+n.aimX}%;top:${+n.aimY}%"></span>`:''}</div></div>`:''}
@@ -245,9 +252,12 @@ async function form(n){
   let aim={x:n.aimX,y:n.aimY};
   const opts=(a,cur)=>a.map(v=>`<option ${v===cur?'selected':''}>${v}</option>`).join('');
   open(`<form id="f"><h2>Граната</h2>
-  <input name="title" placeholder="Коротко, що закриває (напр. Xbox)" maxlength="20" required value="${esc(n.title)}">
+  <input name="title" placeholder="Куди летить (напр. Xbox)" maxlength="20" required value="${esc(n.title)}">
+  <input name="fromTitle" placeholder="Звідки кидати (напр. T спавн)" maxlength="30" value="${esc(n.fromTitle)}">
   <select name="type">${opts(['Smoke','Flash','Molotov','HE'],n.type||type)}</select>
   ${has(n.x)?`<div class="shot" style="max-width:220px;margin:0 auto 10px"><img src="${esc(n.map||mapId())}_map.png" alt=""><span id="land" class="dot ${esc(n.type||type)}" style="left:${+n.x}%;top:${+n.y}%"></span>${has(n.fromX)?`<span class="dot from" style="left:${+n.fromX}%;top:${+n.fromY}%"></span>`:''}</div>`:''}
+  <select name="side" required><option value="">Сторона?</option><option value="T" ${(n.side||(exec?'T':side))==='T'?'selected':''}>T (терористи)</option><option value="CT" ${(n.side||side)==='CT'?'selected':''}>CT (спецназ)</option></select>
+  <select name="exec"><option value="">Не входить в Exec</option>${['A','B'].map(x=>`<option value="${x}" ${(n.id?n.exec:n.exec||exec)===x?'selected':''}>Exec ${x}</option>`).join('')}</select>
   <select name="throwHow">${opts(THROWS,n.throwHow)}</select>
   <textarea name="desc" rows="3" placeholder="Підказка">${esc(n.desc)}</textarea>
   <label>Скрін: де стати</label><input type="file" accept="image/*" data-img="stand">
@@ -272,6 +282,8 @@ async function form(n){
     $('#aimBox').innerHTML=im.aim?`<img src="${esc(im.aim)}" alt="">${has(aim.x)?`<span class="mark" style="left:${aim.x}%;top:${aim.y}%"></span>`:''}`:'';
   };
   draw();
+  const sideSel=$('#f').elements.side,execSel=$('#f').elements.exec;
+  (sideSel.onchange=()=>{execSel.disabled=sideSel.value!=='T';if(execSel.disabled)execSel.value=''})();
   $('#f').elements.type.onchange=e=>{if($('#land'))$('#land').className='dot '+e.target.value};
   $('#aimBox').onclick=e=>{if(im.aim){aim=pos(e,$('#aimBox'));draw()}};
   dlg.querySelectorAll('[data-img]').forEach(i=>i.onchange=async()=>{
@@ -296,7 +308,7 @@ async function form(n){
       else if(n.videoParts&&!drop)Object.assign(data,{videoKey:n.videoKey,videoParts:n.videoParts,videoType:n.videoType});
       if(file||drop)parts(n.videoKey,n.videoParts).forEach(r=>b.delete(r));
       b.set(ref,data);b.set(doc(db,'nadeImages',ref.id),im);
-      await b.commit();type=data.type;dlg.close();load();
+      await b.commit();type=data.type;if(data.exec!==exec)exec=null;if(side!=='ALL')side=data.side;dlg.close();load();
     }catch(err){alert('Помилка: '+err.message);$('#save').disabled=false;$('#save').textContent='Зберегти'}
   };
 }
