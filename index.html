@@ -27,7 +27,8 @@ button.on{background:#f59e0b;color:#0d1015;border-color:#f59e0b}
 .radar>img{width:100%;display:block;border-radius:12px}
 .radar svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .dot{position:absolute;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;padding:0;border:1.5px solid #000;color:#000;font-size:.75rem;font-weight:800}
-.Smoke{background:#9ca3af}.Flash{background:#22c55e}.Molotov{background:#ef4444}.HE{background:#f97316}
+.Smoke{background:#9ca3af}.Flash{background:#fff}.Molotov{background:#ef4444}.HE{background:#f97316}
+.Smoke.T{background:#a6451c;color:#fff}.Smoke.CT{background:#3b5070;color:#fff}
 .from{width:9px;height:9px;background:#3b82f6}
 .tag{position:absolute;transform:translate(-50%,calc(-100% - 13px));font-size:.75rem;font-weight:700;background:#000d;padding:1px 7px;border-radius:5px;white-space:nowrap;pointer-events:none;z-index:2}
 .from.multi{width:14px;height:14px}.from.hov,.from.ghost{pointer-events:none}
@@ -102,7 +103,7 @@ function render(){
   const list=nades.filter(n=>n.map===id&&(exec?n.exec===exec:n.type===type)&&(side==='ALL'||n.side===side));
   const groups=[];
   list.filter(n=>has(n.x)).forEach(n=>{
-    const g=groups.find(g=>g[0].type===n.type&&Math.hypot(g[0].x-n.x,g[0].y-n.y)<3);
+    const g=groups.find(g=>g[0].type===n.type&&g[0].side===n.side&&Math.hypot(g[0].x-n.x,g[0].y-n.y)<3);
     g?g.push(n):groups.push([n]);
   });
   const froms=[];
@@ -121,10 +122,10 @@ function render(){
   <div class="radar${exec?' all':''}" id="radar"><img src="${id}_map.png" alt="Завантажте картинку ${id}_map.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
   <svg viewBox="0 0 100 100" preserveAspectRatio="none">${groups.map((g,i)=>g.filter(n=>has(n.fromX)).map(n=>`<line class="hov" data-h="${i}" data-n="${n.id}" x1="${+n.fromX}" y1="${+n.fromY}" x2="${+n.x}" y2="${+n.y}"/>`).join('')).join('')}</svg>
   ${groups.map((g,i)=>g.filter(n=>has(n.fromX)).map(n=>`<span class="dot from hov" data-h="${i}" data-n="${n.id}" style="${at(n,'fromX','fromY')}"></span>${n.fromTitle?`<span class="tag hov" data-h="${i}" data-n="${n.id}" style="${at(n,'fromX','fromY')}">${esc(n.fromTitle)}</span>`:''}`).join('')
-    +`<button class="dot ${g[0].type}" data-g="${i}" style="${at(g[0])}">${g.length>1?g.length:''}</button><span class="tag hov" data-h="${i}" style="${at(g[0])}">${esc([...new Set(g.map(n=>n.title))].join(' / '))}</span>`).join('')}
+    +`<button class="dot ${g[0].type} ${esc(g[0].side)}" data-g="${i}" style="${at(g[0])}">${g.length>1?g.length:''}</button><span class="tag hov" data-h="${i}" style="${at(g[0])}">${esc([...new Set(g.map(n=>n.title))].join(' / '))}</span>`).join('')}
   ${pick?'':froms.map((g,j)=>g.length>1?`<button class="dot from multi" data-f="${j}" style="${at(g[0],'fromX','fromY')}"></button>`:'').join('')}
   ${pick&&pick.land?nades.filter(n=>n.map===id&&has(n.fromX)).map(n=>`<span class="dot from ghost" style="${at(n,'fromX','fromY')}"></span>`).join(''):''}
-  ${pick&&pick.land?`<span class="dot ${type}" style="${at(pick.land)}"></span>`:''}</div></section>
+  ${pick&&pick.land?`<span class="dot ${pick.nade?.type||type} ${esc(pick.nade?.side||(exec?'T':side))}" style="${at(pick.land)}"></span>`:''}</div></section>
   <aside class="side">${user?'<button id="add" class="on">+ Додати гранату</button>':''}
   <b>Гранати</b><div class="list">${side==='CT'?'':['A','B'].map(x=>{
     const all=nades.filter(n=>n.map===id&&n.exec===x);
@@ -257,7 +258,7 @@ async function form(n){
   <input name="title" placeholder="Куди летить (напр. Xbox)" maxlength="20" required value="${esc(n.title)}">
   <input name="fromTitle" placeholder="Звідки кидати (напр. T спавн)" maxlength="30" value="${esc(n.fromTitle)}">
   <select name="type">${opts(['Smoke','Flash','Molotov','HE'],n.type||type)}</select>
-  ${has(n.x)?`<div class="shot" style="max-width:220px;margin:0 auto 10px"><img src="${esc(n.map||mapId())}_map.png" alt=""><span id="land" class="dot ${esc(n.type||type)}" style="left:${+n.x}%;top:${+n.y}%"></span>${has(n.fromX)?`<span class="dot from" style="left:${+n.fromX}%;top:${+n.fromY}%"></span>`:''}</div>`:''}
+  ${has(n.x)?`<div class="shot" style="max-width:220px;margin:0 auto 10px"><img src="${esc(n.map||mapId())}_map.png" alt=""><span id="land" class="dot" style="left:${+n.x}%;top:${+n.y}%"></span>${has(n.fromX)?`<span class="dot from" style="left:${+n.fromX}%;top:${+n.fromY}%"></span>`:''}</div>`:''}
   <select name="side" required><option value="">Сторона?</option><option value="T" ${(n.side||(exec?'T':side))==='T'?'selected':''}>T (терористи)</option><option value="CT" ${(n.side||side)==='CT'?'selected':''}>CT (спецназ)</option></select>
   <select name="exec"><option value="">Не входить в Exec</option>${['A','B'].map(x=>`<option value="${x}" ${(n.id?n.exec:n.exec||exec)===x?'selected':''}>Exec ${x}</option>`).join('')}</select>
   <select name="throwHow">${opts(THROWS,n.throwHow)}</select>
@@ -285,8 +286,10 @@ async function form(n){
   };
   draw();
   const sideSel=$('#f').elements.side,execSel=$('#f').elements.exec;
-  (sideSel.onchange=()=>{execSel.disabled=sideSel.value!=='T';if(execSel.disabled)execSel.value=''})();
-  $('#f').elements.type.onchange=e=>{if($('#land'))$('#land').className='dot '+e.target.value};
+  const typeSel=$('#f').elements.type;
+  const paint=()=>{if($('#land'))$('#land').className='dot '+typeSel.value+' '+sideSel.value};
+  (sideSel.onchange=()=>{execSel.disabled=sideSel.value!=='T';if(execSel.disabled)execSel.value='';paint()})();
+  typeSel.onchange=paint;
   $('#aimBox').onclick=e=>{if(im.aim){aim=pos(e,$('#aimBox'));draw()}};
   dlg.querySelectorAll('[data-img]').forEach(i=>i.onchange=async()=>{
     if(!i.files[0])return;
