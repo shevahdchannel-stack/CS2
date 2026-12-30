@@ -30,6 +30,7 @@ button.on{background:#f59e0b;color:#0d1015;border-color:#f59e0b}
 .Smoke{background:#9ca3af}.Flash{background:#22c55e}.Molotov{background:#ef4444}.HE{background:#f97316}
 .from{width:9px;height:9px;background:#3b82f6}
 .tag{position:absolute;transform:translate(-50%,calc(-100% - 13px));font-size:.75rem;font-weight:700;background:#000d;padding:1px 7px;border-radius:5px;white-space:nowrap;pointer-events:none;z-index:2}
+.from.multi{width:14px;height:14px}.from.hov,.from.ghost{pointer-events:none}
 .radar .hov{display:none}.radar .hov.show{display:block}
 .radar line{stroke:#3b82f6;stroke-width:2px;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
 header{position:relative}
@@ -103,6 +104,11 @@ function render(){
     const g=groups.find(g=>Math.hypot(g[0].x-n.x,g[0].y-n.y)<3);
     g?g.push(n):groups.push([n]);
   });
+  const froms=[];
+  list.filter(n=>has(n.fromX)&&has(n.x)).forEach(n=>{
+    const g=froms.find(g=>Math.hypot(g[0].fromX-n.fromX,g[0].fromY-n.fromY)<1.5);
+    g?g.push(n):froms.push([n]);
+  });
   const btn=(attr,v,cur,label)=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${label}</button>`;
   const at=(o,a='x',b='y')=>`left:${+o[a]}%;top:${+o[b]}%`;
   app.innerHTML=`<div class="layout"><aside class="side types"><b>Тип гранати</b>
@@ -113,6 +119,8 @@ function render(){
   <svg viewBox="0 0 100 100" preserveAspectRatio="none">${groups.map((g,i)=>g.filter(n=>has(n.fromX)).map(n=>`<line class="hov" data-h="${i}" data-n="${n.id}" x1="${+n.fromX}" y1="${+n.fromY}" x2="${+n.x}" y2="${+n.y}"/>`).join('')).join('')}</svg>
   ${groups.map((g,i)=>g.filter(n=>has(n.fromX)).map(n=>`<span class="dot from hov" data-h="${i}" data-n="${n.id}" style="${at(n,'fromX','fromY')}"></span>`).join('')
     +`<button class="dot ${type}" data-g="${i}" style="${at(g[0])}">${g.length>1?g.length:''}</button><span class="tag hov" data-h="${i}" style="${at(g[0])}">${esc([...new Set(g.map(n=>n.title))].join(' / '))}</span>`).join('')}
+  ${pick?'':froms.map((g,j)=>g.length>1?`<button class="dot from multi" data-f="${j}" style="${at(g[0],'fromX','fromY')}"></button>`:'').join('')}
+  ${pick&&pick.land?nades.filter(n=>n.map===id&&has(n.fromX)).map(n=>`<span class="dot from ghost" style="${at(n,'fromX','fromY')}"></span>`).join(''):''}
   ${pick&&pick.land?`<span class="dot ${type}" style="${at(pick.land)}"></span>`:''}</div></section>
   <aside class="side">${user?'<button id="add" class="on">+ Додати гранату</button>':''}
   <b>Гранати (${list.length})</b><div class="list">${list.map(n=>`<button data-nade="${n.id}">${esc(n.title)}${has(n.x)?'':' (без точки)'}</button>`).join('')||'<span>Поки порожньо</span>'}</div></aside></div>`;
@@ -137,11 +145,28 @@ function render(){
     b.onmouseenter=b.onfocus=()=>show(true);
     b.onmouseleave=b.onblur=()=>show(false);
   });
+  app.querySelectorAll('[data-f]').forEach(b=>{
+    const g=froms[b.dataset.f];
+    const show=v=>g.forEach(n=>{
+      const i=groups.findIndex(x=>x.includes(n));
+      app.querySelectorAll(`[data-n="${n.id}"],.tag[data-h="${i}"]`).forEach(el=>el.classList.toggle('show',v));
+    });
+    b.onmouseenter=b.onfocus=()=>show(true);
+    b.onmouseleave=b.onblur=()=>show(false);
+    b.onclick=e=>{e.stopPropagation();choose(g,'Звідси кидають:')};
+  });
   if($('#add'))$('#add').onclick=()=>{pick={};render()};
   if($('#cancel'))$('#cancel').onclick=()=>{pick=null;render()};
   $('#radar').onclick=e=>{
     if(!pick)return;
-    const p=pos(e,$('#radar'));
+    let p=pos(e,$('#radar'));
+    const [a,c,r]=pick.land?['fromX','fromY',2]:['x','y',3];
+    let best=r;
+    const click=p;
+    nades.filter(n=>n.map===id&&has(n[a])&&n.id!==pick.nade?.id).forEach(n=>{
+      const d=Math.hypot(n[a]-click.x,n[c]-click.y);
+      if(d<best){best=d;p={x:n[a],y:n[c]}}
+    });
     if(!pick.land){pick.land=p;render()}
     else{const n=pick.nade||{},l=pick.land;pick=null;render();form({...n,x:l.x,y:l.y,fromX:p.x,fromY:p.y})}
   };
@@ -149,8 +174,8 @@ function render(){
 function pos(e,el){const r=el.getBoundingClientRect();return{x:+((e.clientX-r.left)/r.width*100).toFixed(2),y:+((e.clientY-r.top)/r.height*100).toFixed(2)}}
 $('#auth').onclick=()=>user?signOut(auth):signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>alert(e.message));
 function open(html){dlg.innerHTML='<button id="x">✕ Закрити</button>'+html;$('#x').onclick=()=>dlg.close();if(!dlg.open)dlg.showModal()}
-function choose(g){
-  open('<h2>Звідки кидати?</h2><div class="bar">'+g.map((n,i)=>`<button data-i="${i}">${esc(n.title)}</button>`).join('')+'</div>');
+function choose(g,head='Звідки кидати?'){
+  open('<h2>'+head+'</h2><div class="bar">'+g.map((n,i)=>`<button data-i="${i}">${esc(n.title)}</button>`).join('')+'</div>');
   dlg.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>go(g[b.dataset.i]));
 }
 async function images(id){
@@ -164,15 +189,19 @@ async function view(n){
   try{im=await images(n.id)}catch(e){im={}}
   if(location.hash!==here)return;
   const video=/^https?:\/\//i.test(n.videoUrl||'')?`<a style="color:#f59e0b" target="_blank" rel="noopener" href="${esc(n.videoUrl)}">Відео ↗</a>`:'';
+  const near=(a,b,r)=>nades.filter(m=>m.id!==n.id&&m.map===n.map&&has(m[a])&&has(n[a])&&Math.hypot(m[a]-n[a],m[b]-n[b])<r);
+  const links=(head,arr)=>arr.length?`<div class="bar" style="justify-content:center"><b>${head}</b>${arr.map(m=>`<button data-go="${m.id}">${esc(m.title)} (${esc(m.type)})</button>`).join('')}</div>`:'';
   app.innerHTML=`<div class="bar"><button id="back">← Повернутись до карти</button>${user?'<button id="ed">Редагувати</button>':''}</div>
   <h2 class="title">${esc(n.title)}</h2>
   <p class="title hint">Як кидати: ${esc(n.throwHow||'не вказано')} ${video}</p><pre class="title">${esc(n.desc)}</pre>
+  ${links('Інші кидки в це місце:',near('x','y',3))}${links('З цієї ж позиції:',near('fromX','fromY',1.5))}
   <div class="shots">
   ${im.stand?`<div><h2 class="title">Де стати</h2><div class="shot"><img src="${esc(im.stand)}" alt=""></div></div>`:''}
   ${im.aim?`<div><h2 class="title">Приціл</h2><div class="shot"><img src="${esc(im.aim)}" alt="">${has(n.aimX)?`<span class="mark" style="left:${+n.aimX}%;top:${+n.aimY}%"></span>`:''}</div></div>`:''}
   ${n.videoParts?'<div><h2 class="title">Відео</h2><p class="title"><button id="play">▶ Показати відео</button></p></div>':''}
   </div>`;
   if($('#play'))$('#play').onclick=()=>playVideo(n);
+  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(nades.find(m=>m.id===b.dataset.go)));
   $('#back').onclick=()=>{type=n.type;location.hash=n.map};
   if(user)$('#ed').onclick=()=>form(n);
 }
