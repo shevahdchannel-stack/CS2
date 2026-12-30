@@ -174,7 +174,7 @@ async function view(n){
   $('#back').onclick=()=>{type=n.type;location.hash=n.map};
   if(user)$('#ed').onclick=()=>form(n);
 }
-const PART=900000,MAXVIDEO=10*1024*1024;
+const PART=900000,MAXVIDEO=21*1024*1024;
 const parts=(key,count)=>Array.from({length:count||0},(_,i)=>doc(db,'nadeVideos',key+'_'+i));
 async function uploadVideo(id,file){
   const videoKey=id+'_'+Date.now(),videoParts=Math.ceil(file.size/PART),refs=parts(videoKey,videoParts);
@@ -224,7 +224,7 @@ async function form(n){
   <label>Скрін: куди ставити приціл (потім клікни по точці прицілу)</label><input type="file" accept="image/*" data-img="aim">
   <div class="shot" id="aimBox"></div>
   <input name="videoUrl" type="url" placeholder="Посилання на відео (необов'язково)" value="${esc(n.videoUrl)}">
-  <label>Або відеофайл (MP4 чи WebM, до 10 МБ)</label><input type="file" accept="video/mp4,video/webm" id="videoFile">
+  <label>Або відеофайл (MP4 чи WebM, до 20 МБ)</label><input type="file" accept="video/mp4,video/webm" id="videoFile">
   ${n.videoParts?'<label><input type="checkbox" id="noVideo" style="width:auto"> Прибрати завантажене відео</label><br>':''}
   <button class="on" id="save">Зберегти</button>
   ${n.id?'<div class="bar"><button type="button" id="mv">Змінити точки на карті</button><button type="button" id="del">Видалити гранату</button></div>':''}</form>`);
@@ -260,7 +260,7 @@ async function form(n){
     try{
       const ref=n.id?doc(db,'nades',n.id):doc(collection(db,'nades')),b=writeBatch(db);
       const file=$('#videoFile').files[0],drop=$('#noVideo')?.checked;
-      if(file&&file.size>MAXVIDEO)throw new Error('відео більше 10 МБ');
+      if(file&&file.size>MAXVIDEO)throw new Error('відео більше 20 МБ');
       if(file)Object.assign(data,await uploadVideo(ref.id,file));
       else if(n.videoParts&&!drop)Object.assign(data,{videoKey:n.videoKey,videoParts:n.videoParts,videoType:n.videoType});
       if(file||drop)parts(n.videoKey,n.videoParts).forEach(r=>b.delete(r));
