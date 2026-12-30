@@ -31,7 +31,8 @@ button.on{background:#f59e0b;color:#0d1015;border-color:#f59e0b}
 .from{width:9px;height:9px;background:#3b82f6}
 .tag{position:absolute;transform:translate(-50%,calc(-100% - 13px));font-size:.75rem;font-weight:700;background:#000d;padding:1px 7px;border-radius:5px;white-space:nowrap;pointer-events:none;z-index:2}
 .from.multi{width:14px;height:14px}.from.hov,.from.ghost{pointer-events:none}
-.radar .hov{display:none}.radar .hov.show{display:block}
+.radar .hov{display:none}.radar .hov.show,.radar.all .hov{display:block}
+.side button.execbtn{border-color:#f59e0b;font-weight:800;text-align:center}.side button.execbtn.on{background:#f59e0b;color:#0d1015}
 .radar line{stroke:#3b82f6;stroke-width:2px;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
 header{position:relative}
 #auth{position:absolute;right:12px;top:50%;transform:translateY(-50%)}
@@ -111,14 +112,13 @@ function render(){
   });
   const btn=(attr,v,cur,label)=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${label}</button>`;
   const at=(o,a='x',b='y')=>`left:${+o[a]}%;top:${+o[b]}%`;
-  const item=n=>`<button data-nade="${n.id}">${esc(n.title)}${n.side?` <small>[${esc(n.side)}]</small>`:''}${exec?` <small>${esc(n.type)}</small>`:''}${n.fromTitle?`<br><small>з: ${esc(n.fromTitle)}</small>`:''}${has(n.x)?'':' (без точки)'}</button>`;
+  const item=n=>`<button data-nade="${n.id}">${esc(n.title)}${n.side?` <small>[${esc(n.side)}]</small>`:''}${n.exec?` <small>${esc(n.type)}</small>`:''}${n.fromTitle?`<br><small>з: ${esc(n.fromTitle)}</small>`:''}${has(n.x)?'':' (без точки)'}</button>`;
   app.innerHTML=`<div class="layout"><aside class="side types"><b>Сторона</b>
   ${[['ALL','Всі'],['T','T'],['CT','CT']].map(([v,l])=>btn('side',v,side,l)).join('')}<b>Тип гранати</b>
-  ${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,exec?'':type,`<span>${t}</span><span>${nades.filter(n=>n.map===id&&n.type===t&&(side==='ALL'||n.side===side)).length}</span>`)).join('')}
-  ${side==='CT'?'':'<b>Виконання (T)</b>'+['A','B'].map(x=>btn('exec',x,exec,'Exec '+x)).join('')}</aside>
+  ${['Smoke','Flash','Molotov','HE'].map(t=>btn('type',t,exec?'':type,`<span>${t}</span><span>${nades.filter(n=>n.map===id&&n.type===t&&(side==='ALL'||n.side===side)).length}</span>`)).join('')}</aside>
   <section><h2 class="title">${MAPS[id]}</h2>
   ${pick?`<p class="hint title">${pick.land?'2/2: клікни, ЗВІДКИ кидати':'1/2: клікни, КУДИ падає граната'} <button id="cancel">Скасувати</button></p>`:''}
-  <div class="radar" id="radar"><img src="${id}_map.png" alt="Завантажте картинку ${id}_map.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
+  <div class="radar${exec?' all':''}" id="radar"><img src="${id}_map.png" alt="Завантажте картинку ${id}_map.png" onerror="${FALLBACK.replace('this.remove()','this.onerror=null')}">
   <svg viewBox="0 0 100 100" preserveAspectRatio="none">${groups.map((g,i)=>g.filter(n=>has(n.fromX)).map(n=>`<line class="hov" data-h="${i}" data-n="${n.id}" x1="${+n.fromX}" y1="${+n.fromY}" x2="${+n.x}" y2="${+n.y}"/>`).join('')).join('')}</svg>
   ${groups.map((g,i)=>g.filter(n=>has(n.fromX)).map(n=>`<span class="dot from hov" data-h="${i}" data-n="${n.id}" style="${at(n,'fromX','fromY')}"></span>${n.fromTitle?`<span class="tag hov" data-h="${i}" data-n="${n.id}" style="${at(n,'fromX','fromY')}">${esc(n.fromTitle)}</span>`:''}`).join('')
     +`<button class="dot ${g[0].type}" data-g="${i}" style="${at(g[0])}">${g.length>1?g.length:''}</button><span class="tag hov" data-h="${i}" style="${at(g[0])}">${esc([...new Set(g.map(n=>n.title))].join(' / '))}</span>`).join('')}
@@ -126,13 +126,15 @@ function render(){
   ${pick&&pick.land?nades.filter(n=>n.map===id&&has(n.fromX)).map(n=>`<span class="dot from ghost" style="${at(n,'fromX','fromY')}"></span>`).join(''):''}
   ${pick&&pick.land?`<span class="dot ${type}" style="${at(pick.land)}"></span>`:''}</div></section>
   <aside class="side">${user?'<button id="add" class="on">+ Додати гранату</button>':''}
-  <b>Гранати (${list.length})</b><div class="list">${side==='CT'?'':['A','B'].filter(x=>!exec||x===exec).map(x=>`<b class="hint">Exec ${x}</b>${list.filter(n=>n.exec===x).map(item).join('')||'<small>Поки порожньо</small>'}`).join('')}
-  ${exec?'':`<b>Інші</b>${list.filter(n=>side==='CT'||!n.exec).map(item).join('')||'<small>Поки порожньо</small>'}`}</div></aside></div>`;
+  <b>Гранати</b><div class="list">${side==='CT'?'':['A','B'].map(x=>{
+    const all=nades.filter(n=>n.map===id&&n.exec===x);
+    return `<button data-exec="${x}" class="execbtn${exec===x?' on':''}">▶ Exec ${x} (${all.length})</button>${all.map(item).join('')}`}).join('')}
+  ${exec?'<small>Натисніть Exec ще раз, щоб вийти</small>':`<b>Інші</b>${list.filter(n=>side==='CT'||!n.exec).map(item).join('')||'<small>Поки порожньо</small>'}`}</div></aside></div>`;
   const img=$('#radar img'),fit=()=>img.naturalWidth&&img.parentElement.style.setProperty('--r',img.naturalWidth/img.naturalHeight);
   img.addEventListener('load',fit);fit();
   app.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{type=b.dataset.type;exec=null;pick=null;render()});
   app.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{side=b.dataset.side;if(side==='CT')exec=null;pick=null;render()});
-  app.querySelectorAll('[data-exec]').forEach(b=>b.onclick=()=>{exec=b.dataset.exec;pick=null;render()});
+  app.querySelectorAll('[data-exec]').forEach(b=>b.onclick=()=>{exec=exec===b.dataset.exec?null:b.dataset.exec;pick=null;render()});
   app.querySelectorAll('[data-nade]').forEach(b=>b.onclick=()=>go(nades.find(n=>n.id===b.dataset.nade)));
   app.querySelectorAll('[data-g]').forEach(b=>b.onclick=e=>{
     if(pick)return;
